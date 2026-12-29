@@ -111,7 +111,7 @@ app.post('/api/script',requireKey,async(req,res)=>{
   const {prompt,projectName='مشروع Talha',ratio='9:16',style='cinematic',seconds=5}=req.body||{};
   if(typeof prompt!=='string'||!prompt.trim())return res.status(400).json({error:'أدخل فكرة المشروع.'});
   const instruction=`أنت كاتب ومخرج فيديو داخل Talha AI Studio. أعد JSON صالحاً فقط دون Markdown بهذا الشكل: {"title":"...","full_script":"...","scenes":[{"title":"...","description":"وصف بصري دقيق","narration":"التعليق الصوتي","duration":${Number(seconds)||5},"image_prompt":"وصف توليد الصورة باللغة الإنجليزية"}]}. أنشئ 4 إلى 8 مشاهد مناسبة. اكتب بالعربية الفصحى السلسة أو باللهجة التي يطلبها المستخدم. اجعل كل مشهد قابلاً للتنفيذ بصرياً، وتجنب اختراع حقائق عن المنتج.`;
-  const r=await api('/responses',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:process.env.AI_TEXT_MODEL||'gpt-6.3-astra',instructions:instruction,input:`اسم المشروع: ${projectName}\nالأبعاد: ${ratio}\nالنمط: ${style}\nالفكرة: ${prompt}`,text:{format:{type:'json_object'}},store:false})});
+  const r=await api('/responses',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:process.env.AI_TEXT_MODEL||'gpt-6.3-astra',instructions:instruction,input:`اسم المشروع: ${projectName}\nالأبعاد: ${ratio}\nالنمط: ${style}\nالفكرة: ${prompt}\n\nأعد النتيجة بصيغة JSON صالحة فقط.`,text:{format:{type:'json_object'}},store:false})});
   const data=await r.json();const output=data.output_text||data.output?.flatMap(x=>x.content||[]).find(x=>x.type==='output_text')?.text;
   if(!output)throw new Error('لم يرجع النموذج نص السيناريو.');
   let result;try{result=JSON.parse(output)}catch{result=output}
@@ -145,7 +145,12 @@ app.post('/api/video',requireKey,async(req,res)=>{
   const size=ratio==='16:9'?'1280x720':ratio==='1:1'?'1024x1024':'720x1280';
   const r=await api('/videos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:model==='sora-2-pro'?'sora-2-pro':'sora-2',prompt:prompt.trim(),seconds:duration,size})});
   const data=await r.json();videoJobs.set(data.id,{status:data.status||'queued',url:null});res.json({id:data.id,status:data.status||'queued'});
- }catch(e){res.status(502).json({error:e.message})}
+ }catch(e){
+  if(/\(404\)|\(410\)/.test(e.message)){
+   return res.status(410).json({error:'خدمة OpenAI Sora API (/v1/videos) أُوقفت رسميًا في 24 سبتمبر 2026 ولم تعد متاحة. استخدم «كتابة السيناريو» و«توليد صورة» و«تعليق صوتي»، أو اربط مزوّد فيديو بديل (مثل Veo أو Runway أو Kling).'});
+  }
+  res.status(502).json({error:e.message});
+ }
 });
 app.get('/api/video/:id',requireKey,async(req,res)=>{
  try{
