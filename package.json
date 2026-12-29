@@ -1,0 +1,9 @@
+{
+  "name": "talha-ai-studio",
+  "version": "5.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {"start": "node server.mjs"},
+  "dependencies": {"dotenv": "^16.4.7", "express": "^4.21.2"},
+  "engines": {"node": ">=20"}
+}

@@ -1,0 +1,26 @@
+<!doctype html><html lang="ar"><meta charset="utf-8"><title>كولاج</title>
+<style>
+@font-face{font-family:KEY;src:url(fonts/KEY.otf)}
+@font-face{font-family:CAP;src:url(fonts/CAP.otf)}
+html,body{margin:0;background:#000}canvas{height:100vh;display:block;margin:auto}
+</style><canvas></canvas>
+<script src="data.js"></script>
+<script>
+// window.THEME = { accent: '#00FF84', ink: '#121212', char: '#2C2C2C', paper: '#F4F3EE' };
+const W = 1080, H = 1920, FPS = 30, LOGO = '', END = 1.7, NF = Math.round((DATA.dur + END) * FPS);
+</script>
+<script src="world.js"></script>
+<script>
+// مسودة بتتحرك لحالها من الكلام والقطع. بدّل كل مشهد بدالة مكتوبة بإيدك (أمثلة: references/world/piece.html بالسكيل)
+const cuts = [0]; WD.forEach((v, i) => { const d = v.start - WD[cuts[cuts.length - 1]].start; if (i && (d > 2.9 || (d > 1.7 && /[.،,؟!]$/.test(WD[i - 1].w))) && DATA.dur - v.start > 1.1) cuts.push(i); });
+const HERO = Object.keys(DATA.pieces).filter(n => !(DATA.soft || []).includes(n) && !(DATA.long || []).includes(n)), SKY = [['ink', 'neon', C.white], ['white', 'neon', C.ink], ['deep', 'white', C.white], ['neon', 'ink', C.ink]];
+const draft = (k, i0, i1) => t => {
+  const [bg, sn, ink] = SKY[k % 4], t0 = T0(i0), n = HERO[k % HERO.length], q = A[n], u = back(pr(t, t0 - .15, .5), 1.3), half = i1 - i0 > 2 ? i0 + Math.ceil((i1 - i0) / 2) : i1;
+  cam(1.02 + .06 * pr(t, t0 - .3, 3)); sky(bg, bg === 'ink' && [540, 900, 1000, glow(.24)]); L(.3); sun(540, 960, 400, sn, t, ink === C.ink ? C.ink : C.neon);
+  L(.8); spr(n, { x: 540, y: 960 + 900 * (1 - u) + 10 * S(t * 2), s: Math.min(960 / q.width, 860 / q.height), r: 2 * S(t * 1.7), sh: 1.2 }); L(1.1); ribbon(540, 1720, k % 2 ? 4 : -4, 1.2, bg === 'white' ? 'rib3' : 'rib', -40 * t);
+  L(.4); line(t, i0, half, { y: 320, size: 150, col: ink }); if (half < i1) line(t, half + 1, i1, { y: 1510, size: 135, col: C.ink, bg: bg === 'neon' ? 'white' : 'neon', r: -2, max: 820 }); cue('thump', t0, -15);
+};
+const endAt = DATA.dur + .1, end = t => { sky('ink', [540, 860, 900, glow(.1)]); flat(); const u = back(pr(t, endAt + .1, .45), 1.4); if (IM.logo) { const s = Math.min(1000 / IM.logo.width, 1100 / IM.logo.height) * u; X.save(); X.globalCompositeOperation = 'lighten'; X.translate(540, 900); X.scale(s, s); X.drawImage(IM.logo, -IM.logo.width / 2, -IM.logo.height / 2); X.restore(); } else sun(540, 900, 260 * u, 'neon', t); cue('boom', endAt + .12, -16); };
+const TRS = ['tear', 'stamps', 'ribbon', 'iris'];
+start([...(WD.length ? cuts : []).map((c, k) => ({ at: k ? T0(c) - .04 : 0, fn: draft(k, c, (cuts[k + 1] || WD.length) - 1), tr: k ? TRS[(k - 1) % 4] : undefined })), { at: WD.length ? endAt : 0, fn: end, tr: WD.length ? 'iris' : undefined, d: .36 }], { logo: LOGO });
+</script></html>

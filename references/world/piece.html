@@ -1,0 +1,146 @@
+<!doctype html><html lang="ar"><meta charset="utf-8"><title>كولاج كلود</title>
+<style>
+@font-face{font-family:KEY;src:url(fonts/KEY.ttf)}
+@font-face{font-family:CAP;src:url(fonts/CAP.ttf)}
+html,body{margin:0;background:#000}canvas{height:100vh;display:block;margin:auto}
+</style><canvas></canvas>
+<!-- مثال كامل من 13 مشهد. انسخ منه: دوّر على رقم الدالة وما تقراه كله -->
+<script src="data.js"></script>
+<script>const W = 1080, H = 1920, FPS = 30, NF = Math.round(27.5 * FPS);</script>
+<script src="world.js"></script>
+<script>
+const amp = t => DATA.wave[clamp(Math.floor(t * DATA.rate), 0, DATA.wave.length - 1)] || 0;
+const idle = (t, k = 1, s = 0) => S(t * 1.7 + s) * k;
+const clouds = (t, y = 420, a = 1) => { L(.35); spr('cloudA', { x: 170 - 26 * t % 90, y, s: .85, sh: .4, a }); spr('cloudB', { x: 930 + 20 * S(t * .4), y: y + 130, s: .8, sh: .4, a }); };
+
+// 1. كلود نزّلت نموذج جديد: القلم بيكتب عالجريدة من أول إطار
+function s1(t) {
+  cam(1.02 + .05 * pr(t, 0, 1.7), 0, 0, rad(-.6 + .9 * t)); sky('ink', [540, 900, 900, 'rgba(0,255,132,.20)']); L(.3); sun(900, 330, 250, 'neon', t); ribbon(540, 1700, -8, 1.3, 'rib', -60 * t); clouds(t, 250);
+  L(.8); const n = A.news; X.save(); X.translate(540, 900); X.rotate(rad(90 - 2.5)); X.scale(1.5, 1.27); shade(1.3, 16, -9); X.drawImage(n, -n.width / 2, -n.height / 2); X.restore();
+  X.save(); X.translate(540, 900); X.rotate(rad(-2.5)); X.strokeStyle = X.fillStyle = 'rgba(18,18,18,.8)'; X.fillRect(-390, -590, 780, 7); X.fillRect(-390, -576, 780, 2); X.fillRect(-390, 300, 780, 2);   // أعمدة جريدة بلا نص
+  for (let c = 0; c < 3; c++) for (let i = 0; i < 13; i++) { X.fillStyle = 'rgba(18,18,18,.33)'; X.fillRect(-390 + c * 268, 330 + i * 21, (i % 6 === 5 ? .55 : .94 + .06 * rnd(i + c * 20)) * 244, 7); } X.restore();
+  L(.8); const a = line(t, 0, 0, { y: 520, size: 300, col: C.ink, r: -2.5, slow: .26, sh: 0 }), b = line(t, 1, 1, { x: 545, y: 770, size: 150, col: C.ink, r: -2.5, slow: .28, sh: 0 }), d = line(t, 2, 3, { y: 1010, size: 185, col: C.ink, bg: 'neon', r: -2.5, slow: .33, max: 820 });
+  const q = t < .2 ? a : t < .64 ? b : d; const e = q || a, out = inq(pr(t, 1.36, .4)); if (e) { spr('penhand', { x: e.x - 6 + 500 * out, y: e.y - 10 + 15 * S(t * 34) + 500 * out, s: 1.12, r: 44 + 3 * S(t * 21), ax: 0.00327, ay: .42, sh: 1.2 }); }
+  for (const k of [0, .22, .62, .98]) cue('ratchet', k, -25, { d: .2, n: 5 }); cue('thump', .6, -17);
+}
+
+// 2. أول تجربة: مخترع بجناحات بيقفز قدام الشمس
+function s2(t) {
+  const j = T0(7), u = pr(t, j - .1, .62), e = back(u, 1.3), fl = t > j ? S((t - j) * 9) : 0; cam(1.03 + .07 * pr(t, 1.4, 2.2), 20 * S(t), -30 * u); sky('ink', [540, 1060, 1000, 'rgba(0,255,132,.24)']); L(.25); sun(540, 1040, 400 * back(pr(t, 1.3, .5), 1.2), 'neon', t * 2); clouds(t * 2, 720);
+  L(.45); spr('mountains', { x: 540, y: 1570, s: 1.32, sh: .6 }); L(.6); ground(1640, 'deep', 3, -.05); ribbon(560, 1735, -3, .9, 'rib', -40 * t, .3); L(.85);
+  const run = 1 - e; spr('inventor', { x: 540 - 620 * run + 12 * S(t * 2) - 420 * (1 - cub(pr(t, 1.35, .75))), y: 1090 + 520 * run - 46 * Math.abs(S(t * 13)) * (1 - u) - 70 * S(Math.PI * u) + 16 * S(t * 3), s: 1.02, r: 16 * run - 4 + 3 * fl, sy: 1 + .02 * fl, sh: 1.3 }); if (t > j) for (let i = 0; i < 5; i++) { X.save(); X.globalAlpha = .7 * (1 - pr(t, j + .5, .5)); X.strokeStyle = C.white; X.lineWidth = 5; X.beginPath(); X.moveTo(80 + i * 60, 1560 - i * 44); X.lineTo(200 + i * 60, 1470 - i * 44); X.stroke(); X.restore(); }
+  L(1.2); ground(1790, 'ink', 8, .04); L(.5); line(t, 4, 6, { y: 275, size: 98 }); line(t, 7, 8, { y: 435, size: 205, col: C.neon }); line(t, 9, 10, { y: 1535, size: 105, col: C.ink, bg: 'white', r: -2 });
+  cue('swish4', j + .1, -17, { peak: 1 }); cue('ting', j + .5, -24);
+}
+
+// 3. كل شي عم تشوفه: عين، والمقص بيقص الشاشة نفسها
+const CODE = [["const s3 = (t) => {", 0], ["  sky('neon');", 1], ["  rays(540, 760, t * 9);", 1], ["  spr('eye', { x: 540, y: 760 });", 1], ["  const x = lerp(W, 0, cut(t));", 0], ["  spr('scissors', { x, y: 1130 });", 1], ["  half(TOP,    { r: -9 * u });", 2], ["  half(BOTTOM, { r: 14 * u });", 2], ["  line(t, 'مقصوص');", 1], ["};", 0], ["", 0], ["for (let f = 0; f < NF; f++)", 0], ["  render(f);  // no video", 2]];
+function eyeScene(t) {
+  cam(1.02 + .06 * pr(t, 3.2, 1.6), 0, 0); sky('neon'); L(.3); X.save(); X.translate(540, 760); X.rotate(t * .22); X.fillStyle = C.ink; X.globalAlpha = .9; for (let i = 0; i < 18; i++) { X.rotate(6.2832 / 18); X.beginPath(); X.moveTo(0, 0); X.lineTo(1700, -120); X.lineTo(1700, 120); X.fill(); } X.restore();
+  L(.7); const u = back(pr(t, 3.25, .4), 1.5); sheet(540, 770, 940, 760, { n: 'white', r: 4, seed: 12, s: u }); spr('eye', { x: 540, y: 770, s: 1.02 * u * (1 + .02 * S(t * 5)), r: -3 + idle(t, 1), sh: 1 }); line(t, 11, 12, { x: 690, y: 290, size: 140, bg: 'ink', col: C.white, r: 2 }); line(t, 13, 15, { x: 480, y: 1290, size: 118, bg: 'white', col: C.ink, r: -2 }); L(1.1); ribbon(540, 1650, 5, 1.2, 'rib2', -50 * t);
+}
+const CUT = 1110, cy = x => CUT - .07 * (x - 540);
+function s3(t) {
+  const a = T0(16) - .06, u = pr(t, a, .42), x = lerp(W + 60, -120, io(u)), k = inq(pr(t, a + .34, .55)); if (u <= 0) return eyeScene(t);
+  flat(); cam(1.04, 0, 0); sky('ink', [540, 700, 1000, 'rgba(0,255,132,.12)']); flat(); X.font = '600 41px Consolas, monospace'; X.textAlign = 'left'; X.textBaseline = 'alphabetic'; X.direction = 'ltr'; const vis = Math.floor((t - a - .1) * 420); let used = 0; CODE.forEach(([s, c], i) => { const m = s.slice(0, Math.max(0, vis - used)); used += s.length * .55; if (!m) return; X.fillStyle = '#565a58'; X.fillText(String(i + 1).padStart(2), 60, 330 + i * 66); X.fillStyle = [C.white, C.neon, '#9fb5aa'][c]; X.fillText(m, 140, 330 + i * 66); });
+  into(B3, () => eyeScene(Math.min(t, a + .3)));
+  const part = (top) => { X.save(); if (top) { X.translate(-40 * k, -1500 * k); X.rotate(rad(-9 * k)); } else { X.translate(60 * k, 1300 * k); X.rotate(rad(12 * k)); } const gap = 9 * u; X.translate(0, top ? -gap : gap); const P = new Path2D(); P.moveTo(-60, top ? -60 : H + 60); for (let q = -60; q <= W + 60; q += 8) P.lineTo(q, cy(q) + rough(q, 61) * .16); P.lineTo(W + 60, top ? -60 : H + 60); P.closePath(); X.save(); shade(1.3, 0, top ? 14 : -10); X.fillStyle = C.white; X.fill(P); X.restore(); X.clip(P); X.drawImage(B3, 0, top ? -4 : 4); X.restore(); };
+  if (k < 1) { if (u < 1) { X.save(); X.beginPath(); X.rect(-10, -10, x + 10, H + 20); X.clip(); X.drawImage(B3, 0, 0); X.restore(); X.save(); X.beginPath(); X.rect(x, -10, W - x + 20, H + 20); X.clip(); part(true); part(false); X.restore(); } else { part(true); part(false); } }
+  if (u < 1 || k < .5) { const op = Math.abs(S(t * 26)); spr('scissors', { x: x - 40 - 900 * inq(pr(t, a + .4, .25)), y: cy(x), s: 1.08, sy: .8 + .3 * op, r: -4, ax: 0.06116, ay: .5, sh: 1.3 }); }
+  L(.6); line(t, 16, 17, { y: 1320, size: 160, bg: 'white', col: C.ink, r: -2.5, max: 780 }); line(t, 18, 18, { y: 1520, size: 150, bg: 'neon', col: C.ink, r: 2 }); cue('ratchet', a + .04, -11, { d: .36, n: 9 }); cue('page', a + .5, -17, { peak: 1 }); cue('thump', T0(18), -12);
+}
+
+// 4. الكولاج: حمامة زاجلة فوق مدينة شامية
+function pigeon(t, x, y, s, r = 0, load = true) { const f = S(t * 21) > 0, k = f ? 'birdUp' : 'birdDown', dy = 16 * S(t * 21); if (load) { thread(x + 40 * s, y + 60 * s - dy, x - 40 * s, y + 330 * s, C.ink, 5); spr('envelope', { x: x - 20 * s, y: y + 440 * s, s: .62 * s, r: -4 + 5 * S(t * 4), sh: 1 }); } spr(k, { x, y: y - dy, s, r, ax: .47, ay: f ? .72 : .26, sh: 1 }); }
+function s4(t) {
+  const u = cub(pr(t, 5.0, 1.0)), v = t - 5; cam(1.05 + .05 * pr(t, 5, 2.8), -60 + 45 * v, 0); sky('white', [540, 900, 1100, 'rgba(255,255,255,.4)']); L(.25); sun(690, 960, 330 * back(pr(t, 5.05, .5), 1.2), 'neon', t, C.ink); clouds(t, 760);
+  L(.5); spr('mountains', { x: 540, y: 1420, s: 1.5, sh: .5, a: .55 }); L(.75); spr('city', { x: 560, y: 1500 + 300 * (1 - cub(pr(t, 5.0, .5))), s: 1.36, sh: .8 }); L(1); ground(1680, 'deep', 21, .03); L(1.15); spr('cypress', { x: 540, y: 1660 + 400 * (1 - back(pr(t, 5.1, .5), 1.2)), s: 1.32, sh: .9 }); L(1.35); ground(1800, 'ink', 24, -.03);
+  L(.7); pigeon(t, lerp(1500, 500, u) - 40 * pr(t, 6, 1.8), 960 + 24 * S(t * 2.3), 1.05, 4 * (1 - u)); L(.4); line(t, 19, 19, { y: 345, size: 270, col: C.ink, sh: 0 }); line(t, 20, 22, { y: 570, size: 108, col: C.white, bg: 'ink', r: -1.5 }); line(t, 23, 24, { y: 1520, size: 138, col: C.ink, bg: 'neon', r: 2 });
+  cue('swish4', 5.4, -21, { peak: 1 }); cue('thump', T0(24), -14);
+}
+
+// 5. كل فريم إلو معنى: شريط فيلم من لقطات المقطع نفسه
+function s5(t) {
+  cam(1.03 + .05 * pr(t, 7.6, 1.8)); sky('deep', [540, 900, 1000, 'rgba(0,255,132,.22)']); L(.3); sun(540, 960, 520, 'ink', t); const hit = T0(30), u = back(pr(t, hit - .04, .28), 2);
+  const strip = (x, r, sp, k0, dark) => { X.save(); X.translate(x, 960); X.rotate(rad(r)); const fh = 520, off = ((t - 7.5) * sp) % fh; shade(1); X.fillStyle = C.ink; X.fillRect(-215, -1500, 430, 3000); X.shadowColor = 'transparent'; for (let i = -3; i < 4; i++) { const y = i * fh + off, TH = IM.th.filter((_, k) => k !== 4), q = TH[((k0 - i - Math.floor((t - 7.5) * sp / fh)) % 10 + 90) % 10]; X.drawImage(q, 0, 90, 270, 390, -160, y - 236, 320, 472); if (dark) { X.fillStyle = 'rgba(0,0,0,.45)'; X.fillRect(-160, y - 236, 320, 472); } } X.fillStyle = C.white; for (let y = -1500; y < 1500; y += 52) for (const s of [-199, 175]) X.fillRect(s, y + off % 52, 24, 30); X.restore(); };
+  L(.6); strip(150, 7, -760, 3, true); strip(950, 7, -620, 1, true); L(.9); const sl = 900 * (1 - .82 * pr(t, hit - .4, .4)); strip(540, -4, sl * .9, 5, false);
+  if (t > hit - .04) { const w = 480, h = 700, q = IM.th[5]; X.save(); X.translate(540, 990); X.rotate(rad(-3)); X.scale(lerp(.8, 1.05, u), lerp(.8, 1.05, u)); shade(1.4); X.fillStyle = C.neon; X.fillRect(-w / 2 - 22, -h / 2 - 22, w + 44, h + 44); X.shadowColor = 'transparent'; X.drawImage(q, 0, 45, 270, 394, -w / 2, -h / 2, w, h); X.restore(); burst(540, 990, t, hit, C.neon, 420, 22); }
+  L(.4); line(t, 25, 27, { y: 300, size: 178, col: C.ink, bg: 'white', r: 1.5 }); line(t, 28, 30, { y: 1520, size: 145, col: C.ink, bg: 'neon', r: -2, max: 820 }); cue('ratchet', 7.8, -20, { d: 1.0, n: 16 }); cue('thump', hit, -11);
+}
+
+// 6. الصورة بتحكيلك الفكرة: حكواتي، ومدينة بتطلع من كتاب
+function s6(t) {
+  const g = i => back(pr(t, T0(32) - .05 + i * .13, .5), 1.4), o = back(pr(t, 9.1, .5), 1.2); cam(1.03 + .08 * pr(t, 9, 2.9), 0, 40 * pr(t, 9.6, 1.4)); sky('ink', [540, 760, 900, 'rgba(0,255,132,.22)']); L(.25); sun(540, 880, 400, 'neon', t); clouds(t, 700);
+  L(.5); spr('hakawati', { x: 540, y: 1015 + 700 * (1 - o) + 8 * S(t * 2.2), s: 1.06, r: 1.6 * S(t * 2.6), sh: 1.2 }); L(.85); const by = 1530; X.save(); X.beginPath(); X.rect(-300, 0, 1700, by - 130); X.clip();
+  spr('mountains', { x: 540, y: by - 130 + 330 * (1 - g(0)) - 225, s: .98, sh: .7 }); spr('city', { x: 540, y: by - 110 + 380 * (1 - g(1)) - 200, s: .97, sh: .9 }); spr('cypress', { x: 540, y: by + 380 * (1 - g(2)) - 205, s: .72, sh: .9 }); X.restore(); spr('book', { x: 540, y: by + 40 + 700 * (1 - o), s: 1.02, sh: 1.3 });
+  const f = pr(t, T0(33), 1.4); if (f > 0) pigeon(t, lerp(620, 190, cub(f)), lerp(1230, 760, cub(f)), .46 * back(pr(t, T0(33), .3), 1.5), 8, false); burst(540, 1390, t, T0(32) - .02, C.neon, 230, 20); confetti(540, 1330, t, T0(32), 5);
+  L(.35); line(t, 31, 32, { y: 270, size: 128 }); line(t, 33, 33, { y: 450, size: 165, col: C.ink, bg: 'neon', r: -2 }); L(.6); line(t, 34, 37, { y: 1545, size: 104, col: C.ink, bg: 'white', r: -1.5, max: 800 });
+  cue('page', T0(31) + .05, -17, { peak: 1 }); [0, 1, 2].forEach(i => cue('plop', T0(32) + i * .13, -20)); cue('ting', T0(33), -21);
+}
+
+// 7. الرسالة بتوصل وبتضل: الظرف بينزل بالإيد
+function s7(t) {
+  const h = T0(40) + .1, f = pr(t, 12.05, h - 12.05), b = t > h ? Math.exp(-(t - h) * 6) * S((t - h) * 22) : 0, sl = cub(pr(t, 11.8, .45)), st = T0(41) + .05; cam(1.03 + .06 * pr(t, 11.8, 2.1), 0, 14 * b); sky('mid', [540, 900, 1000, 'rgba(0,255,132,.25)']); L(.3); sun(540, 850, 400, 'white', t, C.white); clouds(t, 560); L(.6); ribbon(540, 1660, 6, 1.4, 'rib', -40 * t); ground(1760, 'ink', 33, .05);
+  L(.9); const ey = lerp(-300, 1010, f * f) + 34 * b, y0 = 1330 + 30 * b; spr('palm', { x: 1090 + 900 * (1 - sl), y: y0, s: 1.08, ax: 1, ay: .5, sh: 1.2 }); spr('envelope', { x: 470, y: ey, s: 1.02, r: lerp(-26, -4, f) + 5 * b, sh: 1.2 }); burst(470, 1120, t, h, C.white, 400, 20); if (t > st) X.save(), X.globalCompositeOperation = 'multiply', X.restore(); seal('وصلت', 700, 900, 128, -16, pr(t, st, .2), '#0B6B40');
+  L(.35); line(t, 38, 39, { y: 250, size: 128, col: C.white }); line(t, 40, 40, { y: 480, size: 190, col: C.ink, bg: 'neon', r: -2 }); line(t, 41, 42, { y: 1530, size: 145, col: C.ink, bg: 'white', r: 2 }); cue('thump', h, -9); cue('thump', st + .05, -13); cue('swish2', h - .2, -22, { peak: 1 });
+}
+
+// 8. صورة وحدة بتنفك، والكاميرا بترجع عالاستوديو كله
+const LAY = [
+  () => { sky('ink', [540, 900, 1000, 'rgba(0,255,132,.25)']); }, t => { sun(540, 830, 380, 'neon', t); }, () => { spr('cloudA', { x: 190, y: 520, s: .9, sh: .4 }); spr('cloudB', { x: 880, y: 640, s: .85, sh: .4 }); }, () => { spr('mountains', { x: 540, y: 1230, s: 1.4, sh: .7 }); }, () => { spr('city', { x: 540, y: 1375, s: 1.36, sh: .8 }); }, () => { ground(1560, 'deep', 41, .03); spr('cypress', { x: 540, y: 1620, s: 1.12, sh: .9 }); ground(1740, 'ink', 44, -.03); }, t => { spr('inventor', { x: 540, y: 840, s: .98, r: -4 + 3 * S(t * 3), sh: 1.2 }); }];
+const LC = LAY.map(() => mk(W, H));
+function layers(t, place) { LAY.forEach((fn, i) => { into(LC[i], () => { cam(1); L(1); fn(t); }); place(LC[i], i); }); }
+function s8(t) {
+  const tc = T0(44), tb = T0(45), a = T0(46), b = T0(47), z = io(pr(t, 13.95, tc - 13.75)), k = back(pr(t, tb, .45), 1.1), ex = .4 * back(pr(t, a, .35), 1.4) + .6 * back(pr(t, b, .4), 1.4); cam(1); sky('white'); L(.3); ribbon(540, 1800, -4, 1.3, 'rib3', -40 * t, .3);
+  const s = lerp(1, .62, z) * lerp(1, .82, k), M = (d) => { const c = lerp(1, .86, k), q = lerp(0, .3, k), sh = lerp(0, -.1, k); flat(); X.translate(540 + d * 92 * ex + lerp(0, -20, k), 960 + lerp(0, 40, z) - d * 78 * ex); X.transform(s * c, s * q, s * sh, s * lerp(1, .93, k), 0, 0); };
+  layers(t, (c, i) => { const d = i - 3; M(d); X.save(); if (i === 0) { shade(1.6, 14, 26); X.fillStyle = '#fbfaf6'; const m = 30 * z; X.fillRect(-540 - m, -960 - m, 1080 + 2 * m, 1920 + 2 * m); } X.shadowColor = 'transparent'; if (i && ex > .02) { X.fillStyle = `rgba(0,255,132,${.05 * ex})`; X.fillRect(-540, -960, 1080, 1920); X.strokeStyle = C.mid; X.lineWidth = 4; X.globalAlpha = clamp(ex * 2); X.strokeRect(-540, -960, 1080, 1920); X.globalAlpha = 1; } X.beginPath(); X.rect(-540, -960, 1080, 1920); X.clip(); X.drawImage(c, -540, -960); X.restore(); if (ex > .1) for (const [x, y] of [[-540, -960], [540, -960], [540, 960], [-540, 960]]) { X.fillStyle = C.ink; X.fillRect(x - 15, y - 15, 30, 30); X.fillStyle = C.neon; X.fillRect(x - 9, y - 9, 18, 18); } });
+  L(.3); line(t, 43, 44, { y: 260, size: 175, col: z > .4 ? C.white : C.ink, bg: z > .4 ? 'ink' : 'white', r: -1.5 }); line(t, 45, 47, { y: 1545, size: 130, col: C.ink, bg: 'neon', r: 1.5, max: 830 }); cue('page', tc - .2, -19, { peak: 1 }); [tb, a, a + .1, b, b + .1, b + .2].forEach(v => cue('tick', v, -13)); cue('swish1', b + .1, -21, { peak: 1 });
+}
+const HOP = [6, 4, 3, 5, 1, 2];
+function s9(t) {
+  const u = expo(pr(t, 16.62, .7)), z = lerp(2.1, 1, u) + .025 * pr(t, 17, 2); flat(); X.save(); X.translate(540, 800); X.scale(z, z); X.translate(-540, -800); BASE = X.getTransform(); cam(1); sky('white'); flat(); ribbon(60, 1850, -45, 1, 'rib3', 0, .4); ribbon(1010, 80, -45, 1, 'rib3', 0, .4);
+  [0, 1, 2, 3, 5, 6, 8, 10].map(k => IM.th[k]).forEach((q, i) => { const lft = i < 4, y = 410 + (i % 4) * 224, x = lft ? 40 : 840, on = Math.floor(t * 5) % 8 === i; X.save(); shade(.7); X.fillStyle = on ? C.neon : C.ink; X.fillRect(x, y, 200, 206); X.shadowColor = 'transparent'; X.drawImage(q, 0, 105, 270, 278, x + 7, y + 7, 186, 192); X.restore(); });
+  X.save(); shade(1.6); X.fillStyle = C.ink; X.beginPath(); X.roundRect(266, 392, 548, 928, 26); X.fill(); X.restore(); const hop = [0, 0, 0, 0, 0, 0, 0]; for (let i = 0; i < 6; i++) { const j = pr(t, T0(48 + i) - .02, .34); if (j > 0 && j < 1) hop[HOP[i]] = S(Math.PI * j); cue('tick', T0(48 + i), -13); }
+  const keep = BASE; layers(t, (c, i) => { X.save(); X.setTransform(keep); X.beginPath(); X.roundRect(280, 406, 520, 900, 16); X.clip(); X.translate(540, 856 - 70 * hop[i]); const s = .4815 * (1 + .09 * hop[i]); X.scale(s, s); X.rotate(rad(3 * hop[i] * (i % 2 ? 1 : -1))); X.drawImage(c, -540, -960); X.restore(); }); BASE = keep; flat();
+  // تايملاين حقيقي: كلماتي ومشاهد المقطع وموجة صوتي
+  X.save(); shade(1.3); X.fillStyle = '#1a1b1b'; X.beginPath(); X.roundRect(40, 1350, 1000, 440, 22); X.fill(); X.restore(); const x0 = 64, x1 = 880, D = 27.5, tx = v => x1 - (x1 - x0) * v / D; X.font = '30px CAP'; X.direction = 'rtl'; X.textAlign = 'right'; X.fillStyle = C.white; X.fillText('كلماتي', 1016, 1432); X.fillText('المشاهد', 1016, 1532); X.fillText('صوتي', 1016, 1672);
+  WD.forEach(v => { X.fillStyle = t >= v.start ? C.neon : '#5b615e'; X.fillRect(tx(v.end) + 1, 1400, Math.max(2.5, tx(v.start) - tx(v.end) - 2), 42); }); SHOTS.forEach((s, i) => { const e = (SHOTS[i + 1] || { at: D }).at, a = tx(e) + 2, w = tx(s.at) - tx(e) - 4; X.save(); X.beginPath(); X.rect(a, 1470, w, 86); X.clip(); X.fillStyle = '#333'; X.fillRect(a, 1470, w, 86); const q = IM.th[[0, 1, 2, 3, 4, 5, 6, 7, 7, 8, 9, 10, 10][i]]; for (let k = 0; k * 60 < w; k++) X.drawImage(q, 0, 140, 270, 380, a + k * 60, 1470, 60, 86); X.restore(); });
+  const N = 200; for (let i = 0; i < N; i++) { const v = D * i / N, h = 6 + 118 * amp(v); X.fillStyle = v <= t ? C.neon : '#5b615e'; X.fillRect(tx(v) - 3, 1662 - h / 2, 2.8, h); } X.fillStyle = C.white; X.fillRect(tx(t) - 2, 1376, 5, 390); X.beginPath(); X.moveTo(tx(t) - 14, 1366); X.lineTo(tx(t) + 14, 1366); X.lineTo(tx(t), 1392); X.fill();
+  BASE = new DOMMatrix(); X.restore(); flat(); L(0); line(t, 48, 50, { y: 208, size: 98, col: C.white, bg: 'ink', r: -1.5 }); line(t, 51, 53, { y: 332, size: 88, col: C.ink, bg: 'neon', r: 1, max: 700 }); cue('swish3', 16.8, -20, { peak: 1 });
+}
+
+// 10. لا أفتر إفكتس ولا ساعات: الساعات بتوقع
+function watch(n, x, y, s, r, t, k) { spr(n, { x, y, s, r, ay: .02, sh: 1 }); const c = { watch1: [193, 333], watch2: [193, 332], watch3: [201, 340], watch4: [200, 338] }[n], w = A[n]; X.save(); X.translate(x, y); X.rotate(rad(r)); X.scale(s, s); X.translate(c[0] - w.width / 2, c[1] - w.height * .02); X.strokeStyle = C.ink; X.lineCap = 'round'; for (let i = 0; i < 12; i++) { X.save(); X.rotate(i * Math.PI / 6); X.lineWidth = i % 3 ? 5 : 10; X.beginPath(); X.moveTo(0, -122); X.lineTo(0, -106); X.stroke(); X.restore(); } for (const [l, lw, v] of [[66, 13, .6], [98, 8, 7]]) { X.save(); X.rotate(t * v + k); X.lineWidth = lw; X.beginPath(); X.moveTo(0, 16); X.lineTo(0, -l); X.stroke(); X.restore(); } X.fillStyle = C.neon; X.beginPath(); X.arc(0, 0, 14, 0, 7); X.fill(); X.restore(); }
+function s10(t) {
+  const c = T0(58); cam(1.03 + .05 * pr(t, 18.9, 2.3), 0, 0); sky('grey'); L(.25); sun(540, 1000, 450, 'neon', t, C.ink); L(.5); spr('cloudA', { x: 120, y: 1500, s: 1.1, sh: .4 }); spr('cloudB', { x: 950, y: 1430, s: 1.1, sh: .4 }); L(.6);
+  [['watch2', 180, 760, .62, 0], ['watch3', 905, 700, .66, 1], ['watch1', 350, 1080, .8, 2], ['watch4', 760, 1120, .84, 3], ['watch2', 560, 720, .72, 4], ['watch4', 110, 1230, .55, 5], ['watch1', 985, 1190, .55, 6]].forEach(([n, x, y, s, k]) => { const f = Math.max(0, t - c - k * .045), dr = 700 * (1 - back(pr(t, 18.75 + k * .04, .5), 1.1)), fy = 2600 * f * f, sw = (f ? 40 * f * (k % 2 ? 1 : -1) * 3 : 7 * S(t * 3.2 + k)); if (!f) thread(x, -400, x, y - dr + 14, C.ink, 5); else thread(x + 20 * S(f * 20), -400, x, y - 260 - 900 * f, C.ink, 5); watch(n, x, y - dr + fy, s, sw, t * 2, k); if (k % 3 === 0) cue('ratchet', c + k * .045, -17, { d: .06, n: 1 }); });
+  L(1); ground(1720, 'ink', 52, .04); L(.4); const p = line(t, 54, 56, { y: 330, size: 158, col: C.white, bg: 'ink', r: -2 }), k = expo(pr(t, T0(56) + .2, .25)); if (k > 0) { X.save(); X.translate(540, 330); X.rotate(rad(-5)); X.fillStyle = C.neon; X.fillRect(430 - 860 * k, -9, 860 * k, 18); X.restore(); } line(t, 57, 59, { y: 1530, size: 138, col: C.ink, bg: 'neon', r: 2, max: 830 });
+  cue('swish2', T0(56) + .25, -20, { peak: 1 }); cue('boom', c + .55, -15); cue('thump', c + .5, -12);
+}
+
+// 11. وإنت كمان فيك: المقص إلك
+function s11(t) {
+  const u = cub(pr(t, 21.0, .5)), v = io(pr(t, T0(62), .9)); cam(1.02 + .06 * pr(t, 21, 1.8)); sky('neon'); L(.2); X.save(); X.translate(540, 1000); X.rotate(-t * .18); X.fillStyle = 'rgba(11,74,46,.35)'; for (let i = 0; i < 14; i++) { X.rotate(6.2832 / 14); X.beginPath(); X.moveTo(0, 0); X.lineTo(1800, -150); X.lineTo(1800, 150); X.fill(); } X.restore(); L(.3); sun(540, 1000, 400, 'ink', t, C.ink);
+  L(.6); [[0, 170, 720, -14], [1, 915, 740, 12], [5, 150, 1290, 10], [3, 930, 1330, -9], [4, 540, 660, 4]].forEach(([i, x, y, r], k) => { const q = back(pr(t, T0(61) + k * .08, .35), 1.8); if (q <= 0) return; X.save(); X.translate(x, y + 10 * S(t * 3 + k)); X.rotate(rad(r + 4 * S(t * 2 + k))); X.scale(.72 * q, .72 * q); shade(1); X.drawImage(A['st' + i], -160, -200); X.restore(); cue('tick', T0(61) + k * .08, -17); });
+  L(.9); const s = lerp(.95, 1.42, v); spr('scissors', { x: 1130 + 900 * (1 - u) + 60 * v, y: 1090 + 6 * S(t * 3), s, sy: 1 + .06 * S(t * 9), r: lerp(4, -8, v), ax: 0.27798, ay: .5, sh: 1.6 }); L(.4); line(t, 60, 62, { y: 330, size: 172, col: C.ink, sh: 0 }); line(t, 63, 64, { y: 1510, size: 150, col: C.neon, bg: 'ink', r: -2 }); cue('swish4', 21.25, -22, { peak: 1 }); cue('ratchet', T0(63), -17, { d: .2, n: 3 });
+}
+
+// 12. علّق كولاج: حيط طوابع، والقلم اللي بلّش فيه المقطع بيرجع يكتب
+const LOGO = 25.72;
+function s12(t) {
+  cam(1.04 + .05 * pr(t, 22.6, 3.2), 0, 0, rad(1.2 - .5 * (t - 22.6))); sky('ink'); L(.5); for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) { const i = r * 5 + c, q = expo(pr(t, 22.45 + rnd(i) * .25, .3)); X.save(); X.translate(-10 + c * 275 + (r % 2 ? 70 : 0) + 30 * (rnd(i * 3) - .5), 60 + r * 315); X.rotate(rad(26 * (rnd(i * 5) - .5) + 2 * S(t * 1.6 + i))); X.scale(q, q); shade(.8); X.drawImage(A['st' + (i * 3 + r) % 7], -160, -200); X.restore(); } flat(); X.fillStyle = 'rgba(10,12,11,.42)'; X.fillRect(0, 0, W, H);
+  L(.8); sheet(540, 860, 960, 760, { n: 'ink', r: -2, seed: 71, s: back(pr(t, 22.55, .35), 1.2), sh: 1.6 }); line(t, 65, 65, { x: 540, y: 620, size: 135, col: C.white, r: -2, sh: 0 }); const e = line(t, 66, 66, { x: 540, y: 910, size: 350, col: C.neon, r: -2, slow: .56, max: 830, sh: 0 }), ul = expo(pr(t, 23.72, .3)); X.save(); X.translate(540, 1100); X.rotate(rad(-3)); X.fillStyle = C.neon; X.fillRect(360 - 720 * ul, 0, 720 * ul, 12); X.restore();
+  confetti(540, 1480, t, T0(69), 9, 46); line(t, 67, 68, { y: 1330, size: 122, col: C.ink, bg: 'white', r: 1.5 }); line(t, 69, 69, { y: 1498, size: 145, col: C.ink, bg: 'neon', r: -2.5 }); const o = inq(pr(t, 23.72, .45)), inn = cub(pr(t, 22.75, .3)); const p = e || { x: 900, y: 900 }; if (t > 22.7 && o < 1) spr('penhand', { x: p.x + 700 * (1 - inn) + 700 * o, y: p.y + 18 * S(t * 30) * (t > 23.05 ? 1 : 0) + 500 * (1 - inn) + 600 * o, s: 1.15, r: 44, ax: 0.00327, ay: .42, sh: 1.4 });
+  cue('ratchet', T0(66), -21, { d: .5, n: 11 }); cue('thump', T0(69), -12); cue('ting', T0(69) + .05, -21);
+}
+// 13. الخاتمة: شمس المقطع بتصغر وبيطلع اللوغو مكانها
+function s13(t) {
+  cam(1); sky('ink', [540, 860, 900, glow(.1)]); flat(); const u = io(pr(t, LOGO + .05, .5)), g = IM.logo; if (!g || u < 1) { X.fillStyle = C.neon; X.beginPath(); X.arc(540, lerp(960, 860, u), lerp(1300, g ? 20 : 170, u), 0, 7); X.fill(); }
+  if (g) { const k = back(pr(t, LOGO + .4, .4), 1.4), s = Math.min(900 / g.width, 900 / g.height) * k; if (k > 0) X.drawImage(g, 540 - g.width * s / 2, 860 - g.height * s / 2, g.width * s, g.height * s); } burst(540, 860, t, LOGO + .5, C.neon, 260, 14); cue('boom', LOGO + .52, -16);
+}
+
+const at = i => T0(i) - .04;
+start([{ at: 0, fn: s1 }, { at: at(4), fn: s2, tr: 'tear', d: .52 }, { quiet: 9, at: at(11), fn: s3, tr: 'stamps', d: .5 }, { at: at(19), fn: s4, tr: 'tear', c1: 'deep', c2: 'white', d: .5 }, { at: at(25), fn: s5, tr: 'ribbon', d: .5 }, { at: at(31), fn: s6, tr: 'iris', d: .5 }, { at: at(38), fn: s7, tr: 'tear', c1: 'white', rib: 'rib3', d: .5 }, { x: 470, y: 1010, at: at(43), fn: s8, tr: 'iris', d: .42 }, { at: 16.62, fn: s9 }, { at: at(54), fn: s10, tr: 'stamps', d: .5 }, { at: at(60), fn: s11, tr: 'tear', c1: 'ink', c2: 'white', rib: 'rib2', d: .5 }, { quiet: 10, at: at(65), fn: s12, tr: 'ribbon', c1: 'ink', d: .5 }, { at: LOGO, fn: s13, tr: 'iris', d: .3 }],
+  { tints: { envelope: [370, 259, 92] }, stamps: [['ink', 'neon', 'inventor', .3, 160, 210], ['deep', 'white', 'birdUp', .4, 165, 230], ['neon', 'ink', 'eye', .3, 160, 220], ['white', 'neon', 'city', .55, 150, 300, 200, 150, 70], ['char', 'neon', 'hakawati', .34, 160, 260], ['deep', 'neon', 'cypress', .5, 200, 290], ['ink', 'white', 'watch1', .5, 160, 215, 160, 190, 100]],
+    prep: () => thumbs([1.36, 3.12, 4.15, 6.45, 8.8, 11.55, 13.45, 14.5, 20.0, 22.3, 25.1]) });
+</script></html>

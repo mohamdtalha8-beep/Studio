@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0d12">
+<title>Talha AI Studio</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app-shell">
+ <aside class="sidebar">
+  <div class="brand"><div class="brand-mark">T</div><div><b>Talha AI</b><small>STUDIO</small></div></div>
+  <div class="side-label">مساحة العمل</div><button class="nav active">▦ <span>الاستوديو</span></button><button class="nav" data-toast="قريباً: مكتبة مشاريعك">▤ <span>مشاريعي</span></button><button class="nav" data-toast="قريباً: مكتبة القوالب">◫ <span>القوالب</span></button>
+  <div class="side-label second">الأدوات</div><button class="nav" data-toast="سيتم ربط أداة الصوت بالمحرك في المرحلة التالية">♫ <span>الصوت والتعليق</span></button><button class="nav" data-toast="سيتم تفعيل مكتبة العناصر لاحقاً">✧ <span>مكتبة العناصر</span></button>
+  <div class="sidebar-bottom"><div class="avatar">TA</div><div><b>مساحة Talha</b><small>الإصدار 5.2 · AI Studio</small></div></div>
+ </aside>
+ <main class="main">
+  <header class="topbar"><div><div class="eyebrow">مساحة الإبداع الخاصة بك</div><h1>استوديو المونتاج</h1></div><div class="top-actions"><span class="status"><i></i> وضع المعاينة</span><button class="icon-btn" aria-label="الإعدادات" data-toast="الإعدادات قيد التطوير">⚙</button></div></header>
+  <section class="welcome"><div><span class="pill">POWERED BY COLLAGE WORLD</span><h2>حوّل فكرتك إلى <em>مشهد سينمائي</em></h2><p>ابدأ بالصوت أو الصور أو النص. اختر أسلوبك، وشاهد معاينة مشروعك.</p></div><div class="welcome-art"><div class="orbit o1"></div><div class="orbit o2"></div><div class="play-gem">▶</div><span class="spark s1">✦</span><span class="spark s2">✧</span></div></section>
+  <div class="workspace">
+   <section class="panel setup">
+    <div class="panel-head"><div><span class="step">01</span><h3>إعداد المشروع</h3></div><span class="muted">ابدأ من هنا</span></div>
+    <label class="field-label" for="projectName">اسم المشروع</label><input id="projectName" class="text-input" value="مشروعي السينمائي" maxlength="60">
+    <div class="field-row"><div><label class="field-label" for="ratio">أبعاد الفيديو</label><select id="ratio" class="text-input"><option value="9:16">عمودي · 9:16</option><option value="16:9">أفقي · 16:9</option><option value="1:1">مربع · 1:1</option></select></div><div><label class="field-label" for="quality">الجودة</label><select id="quality" class="text-input"><option>1080p</option><option>720p</option><option>4K</option></select></div></div>
+    <label class="field-label" for="script">النص أو فكرة الفيديو</label><textarea id="script" class="text-input script" placeholder="اكتب النص الذي تريد تحويله إلى مشاهد..."></textarea>
+    <div class="upload-grid"><label class="upload-card" for="mediaInput"><span class="upload-icon">▧</span><b>إضافة صور أو فيديو</b><small>اختر ملفات من جهازك</small></label><label class="upload-card" for="audioInput"><span class="upload-icon">♫</span><b>إضافة ملف صوتي</b><small>تعليق صوتي أو موسيقى</small></label><input id="mediaInput" type="file" accept="image/*,video/*" multiple hidden><input id="audioInput" type="file" accept="audio/*" hidden></div>
+    <div id="fileList" class="file-list"><span>لم تتم إضافة ملفات بعد</span></div><div class="field-row render-settings"><div><label class="field-label" for="slideSeconds">مدة كل صورة</label><select id="slideSeconds" class="text-input"><option value="3">3 ثوانٍ</option><option value="5" selected>5 ثوانٍ</option><option value="7">7 ثوانٍ</option></select></div><div><label class="field-label" for="captionToggle">عنوان المشهد</label><select id="captionToggle" class="text-input"><option value="yes">إظهار النص</option><option value="no">إخفاء النص</option></select></div></div>
+   </section>
+   <section class="panel styles">
+    <div class="panel-head"><div><span class="step">02</span><h3>اختر أسلوب المونتاج</h3></div><span class="muted">اختر نمطاً</span></div>
+    <div class="style-grid">
+     <button class="style-card selected" data-style="collage"><div class="style-thumb collage-thumb"><span>✂</span><b>COLLAGE</b></div><strong>كولاج ورقي</strong><small>الأسلوب الأصلي المميز</small></button>
+     <button class="style-card" data-style="cinematic"><div class="style-thumb cinema-thumb"><span>◉</span><b>CINEMA</b></div><strong>سينمائي</strong><small>لقطات وانتقالات درامية</small></button>
+     <button class="style-card" data-style="podcast"><div class="style-thumb podcast-thumb"><span>♫</span><b>PODCAST</b></div><strong>بودكاست</strong><small>صوت وكلمات متزامنة</small></button>
+     <button class="style-card" data-style="social"><div class="style-thumb social-thumb"><span>▣</span><b>SOCIAL</b></div><strong>سوشيال ميديا</strong><small>إيقاع سريع وعمودي</small></button>
+    </div>
+    <div class="panel-head colors-head"><div><span class="step">03</span><h3>ألوان المشهد</h3></div></div><div class="swatches"><button class="swatch active" data-color="violet" aria-label="بنفسجي"></button><button class="swatch teal" data-color="teal" aria-label="تركوازي"></button><button class="swatch amber" data-color="amber" aria-label="ذهبي"></button><button class="swatch rose" data-color="rose" aria-label="وردي"></button><button class="swatch mono" data-color="mono" aria-label="أبيض وأسود"></button></div>
+   </section>
+   <section class="panel preview-panel">
+    <div class="panel-head"><div><span class="step">04</span><h3>معاينة المشروع</h3></div><span class="live-dot">LIVE PREVIEW</span></div>
+    <div class="preview-stage" id="previewStage"><div class="preview-frame"><div class="preview-grain"></div><img id="previewImage" class="user-preview-media" alt="معاينة الصورة المضافة" hidden><video id="previewVideo" class="user-preview-media" playsinline controls hidden></video><div class="preview-content" id="previewContent"><span class="preview-kicker">TALHA AI STUDIO</span><div id="previewTitle" class="preview-title">اصنع<br><i>قصتك</i></div><div class="preview-line"></div><span class="preview-caption">كل فكرة تستحق أن تُروى</span></div><span class="frame-count">01 / 01</span></div></div>
+    <div class="transport"><button id="playBtn" class="play-btn">▶</button><div class="timeline"><div class="timeline-labels"><span>00:00</span><span>00:15</span></div><div class="track"><div class="track-fill"></div><div class="track-knob"></div></div></div><span class="duration">00:15</span></div>
+    <div class="preview-note" id="previewNote">أضف صوراً متعددة لإنشاء فيديو تجريبي قابل للتصدير بصيغة WebM.</div><div id="renderProgress" class="render-progress" hidden><div id="renderProgressBar"></div></div>
+   </section>
+  </div>
+
+  <section class="panel ai-panel" id="aiStudioPanel">
+   <div class="panel-head"><div><span class="step">AI</span><h3>مركز الذكاء الاصطناعي</h3></div><span class="live-dot">TALHA AI ENGINE</span></div>
+   <p class="ai-intro">اكتب فكرتك، ودع Talha AI يحوّلها إلى سيناريو ومشاهد وصور وصوت وفيديو.</p>
+   <label class="field-label" for="aiPrompt">فكرة المشروع أو وصف المشهد</label>
+   <textarea id="aiPrompt" class="text-input ai-prompt" placeholder="مثال: إعلان سينمائي لمنتج قهوة، أجواء دافئة وإضاءة ذهبية..."></textarea>
+   <div class="ai-actions">
+    <button id="aiScriptBtn" class="ai-action primary">✦ كتابة السيناريو وتقسيم المشاهد</button>
+    <button id="aiImageBtn" class="ai-action">▧ توليد صورة</button>
+    <button id="aiVoiceBtn" class="ai-action">♫ إنشاء تعليق صوتي</button>
+    <button id="aiVideoBtn" class="ai-action">▶ توليد فيديو بالذكاء</button>
+   </div>
+   <div class="ai-options">
+    <div><label class="field-label" for="aiVoice">الصوت</label><select id="aiVoice" class="text-input"><option value="marin">Marin</option><option value="cedar">Cedar</option><option value="coral">Coral</option><option value="alloy">Alloy</option><option value="nova">Nova</option></select></div>
+    <div><label class="field-label" for="aiVideoModel">محرك الفيديو</label><select id="aiVideoModel" class="text-input"><option value="sora-2">Sora 2</option><option value="sora-2-pro">Sora 2 Pro</option></select></div>
+    <div><label class="field-label" for="aiVideoSeconds">مدة الفيديو</label><select id="aiVideoSeconds" class="text-input"><option value="4">4 ثوانٍ</option><option value="8" selected>8 ثوانٍ</option><option value="12">12 ثانية</option><option value="16">16 ثانية</option></select></div>
+   </div>
+   <div id="aiStatus" class="ai-status" role="status">بانتظار فكرتك. يتطلب تشغيل الذكاء إعداد مفتاح API على الخادم.</div>
+   <div id="aiResult" class="ai-result" hidden></div>
+  </section>
+  <footer class="bottom-bar"><div><b id="footerProject">مشروعي السينمائي</b><small id="saveStatus">مشروع محلي · لم يتم التصدير</small></div><div class="bottom-actions"><button id="saveProjectBtn" class="save-btn">حفظ المشروع</button><button id="renderBtn" class="render-btn">✦ <span>تصدير فيديو تجريبي</span></button></div></footer>
+ </main>
+</div><div id="toast" class="toast" role="status"></div><script src="app.js"></script>
+</body></html>

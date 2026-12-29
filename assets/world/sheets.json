@@ -1,0 +1,26 @@
+{
+ "1": {
+  "names": [
+   "hand",
+   "envelope"
+  ],
+  "order": "top"
+ },
+ "2": {
+  "names": [
+   "mountains",
+   "city",
+   "trees"
+  ],
+  "order": "top",
+  "mergeBelow": 0.74
+ },
+ "long": [
+  "penhand",
+  "scissors"
+ ],
+ "soft": [
+  "cloudA",
+  "cloudB"
+ ]
+}
