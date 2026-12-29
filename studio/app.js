@@ -64,3 +64,75 @@ $('#aiImageBtn').addEventListener('click',async()=>{const prompt=aiPrompt();if(!
 $('#aiVoiceBtn').addEventListener('click',async()=>{const text=$('#script').value.trim()||aiPrompt();if(!text)return toast('اكتب النص الذي تريد تحويله إلى صوت');const b=$('#aiVoiceBtn');aiBusy(b,true);aiMessage('يتم إنشاء التعليق الصوتي…','busy');try{const data=await aiRequest('voice',{text,voice:$('#aiVoice').value});const audio=document.createElement('audio');audio.controls=true;audio.src=data.url;aiResult.replaceChildren(document.createTextNode('التعليق الصوتي المولّد (صوت اصطناعي)'),audio);aiResult.hidden=false;const blob=await fetch(data.url).then(r=>r.blob());audioFile=new File([blob],'talha-ai-voice.mp3',{type:'audio/mpeg'});updateFiles();aiMessage(data.notice||'تم إنشاء التعليق الصوتي وإضافته إلى المشروع.');$('#saveStatus').textContent='تغييرات غير محفوظة';}catch(e){aiMessage(e.message,'error')}finally{aiBusy(b,false)}});
 $('#aiVideoBtn').addEventListener('click',async()=>{const prompt=aiPrompt();if(!prompt)return toast('اكتب وصف الفيديو أولاً');const b=$('#aiVideoBtn');aiBusy(b,true);aiMessage('جارٍ إنشاء فيديو MP4 (صورة + حركة سينمائية + صوت عربي)…','busy');try{const data=await aiRequest('video',{prompt,voiceText:$('#script').value.trim()||prompt,model:$('#aiVideoModel').value,seconds:Number($('#aiVideoSeconds').value),ratio:$('#ratio').value,imageUrl:lastAiImageUrl});let job=data;while(job.status!=='completed'&&job.status!=='failed'){await new Promise(r=>setTimeout(r,2000));job=await fetch('/api/video/'+encodeURIComponent(data.id)).then(async r=>{const j=await r.json();if(!r.ok)throw new Error(j.error||'تعذر متابعة الفيديو');return j});aiMessage(job.stage||('حالة توليد الفيديو: '+(job.status||'قيد التنفيذ')+'…'),'busy')}if(job.status==='failed')throw new Error(job.error||'فشل توليد الفيديو');const vid=document.createElement('video');vid.controls=true;vid.playsInline=true;vid.src=job.url;aiResult.replaceChildren(document.createTextNode('الفيديو الذي أنشأه Talha AI'),vid);aiResult.hidden=false;videoFile=new File([await fetch(job.url).then(r=>r.blob())],'talha-ai-video.mp4',{type:'video/mp4'});updateFiles();preview();aiMessage(job.notice||'اكتمل الفيديو وأُضيف إلى المشروع.');}catch(e){aiMessage(e.message,'error')}finally{aiBusy(b,false)}});
 fetch('/api/health').then(r=>r.json()).then(s=>{if(s.ok&&s.freeModeReady)aiMessage('متصل بالخادم — الوضع المجاني جاهز لجميع الأدوات (سيناريو، صورة، صوت، فيديو).');else if(s.ok&&s.configured)aiMessage('متصل بالخادم والذكاء الاصطناعي جاهز.');}).catch(()=>aiMessage('افتح الاستوديو عبر الخادم المحلي (npm start)، وليس بفتح index.html مباشرة.'));
+
+// Auto-Montage: upload raw video and let FFmpeg edit it automatically on the server.
+let autoSourceFile=null;
+const autoStatus=$('#autoEditStatus'), autoResult=$('#autoEditResult');
+function autoMsg(msg,type=''){autoStatus.textContent=msg;autoStatus.className='ai-status '+type}
+$('#autoVideoInput').addEventListener('change',e=>{
+ const file=e.target.files[0];
+ if(!file)return;
+ if(file.size>80*1024*1024){toast('الحد الأقصى لحجم الفيديو 80 ميجابايت');e.target.value='';return}
+ autoSourceFile=file;
+ $('#autoUploadTitle').textContent=file.name;
+ $('#autoUploadMeta').textContent=`${fmt(file.size)} · جاهز للمونتاج التلقائي`;
+ const sp=$('#autoSourcePreview');
+ sp.src=url(file);
+ sp.hidden=false;
+ autoResult.hidden=true;
+ autoMsg('تم اختيار الفيديو. اضغط «منتج الفيديو تلقائيًا» للبدء.');
+ e.target.value='';
+});
+$('#autoEditBtn').addEventListener('click',async()=>{
+ if(!autoSourceFile)return toast('ارفع فيديو من جهازك أولًا');
+ const btn=$('#autoEditBtn');
+ btn.disabled=true;
+ const prevLabel=btn.textContent;
+ btn.textContent='جارٍ الرفع والمونتاج…';
+ autoResult.hidden=true;
+ autoMsg('جارٍ رفع الفيديو إلى الخادم… قد يستغرق الرفع بضع ثوانٍ حسب حجم الملف.','busy');
+ try{
+  const qs=new URLSearchParams({
+   style:$('#autoStyle').value,
+   ratio:$('#autoRatio').value,
+   fit:$('#autoFit').value,
+   speed:$('#autoSpeed').value,
+   cutSilence:$('#autoCutSilence').checked?'1':'0',
+   enhanceAudio:$('#autoEnhanceAudio').checked?'1':'0',
+  });
+  const uploadRes=await fetch('/api/auto-edit?'+qs.toString(),{
+   method:'POST',
+   headers:{'Content-Type':autoSourceFile.type||'application/octet-stream'},
+   body:autoSourceFile,
+  });
+  const started=await uploadRes.json().catch(()=>({error:'استجابة غير مفهومة أثناء رفع الفيديو'}));
+  if(!uploadRes.ok)throw new Error(started.error||'تعذر رفع الفيديو');
+  let job=started;
+  while(job.status!=='completed'&&job.status!=='failed'){
+   await new Promise(r=>setTimeout(r,3000));
+   job=await fetch('/api/auto-edit/'+encodeURIComponent(started.id)).then(async r=>{
+    const j=await r.json().catch(()=>({error:'تعذر متابعة حالة المونتاج'}));
+    if(!r.ok)throw new Error(j.error||'تعذر متابعة المونتاج');
+    return j;
+   });
+   if(job.stage)autoMsg(job.stage,'busy');
+  }
+  if(job.status==='failed')throw new Error(job.error||'فشل المونتاج التلقائي');
+  $('#autoEditSummary').textContent=job.summary||'تم المونتاج بنجاح.';
+  const outVid=$('#autoOutputVideo');
+  outVid.src=job.url;
+  const dl=$('#autoDownloadBtn');
+  dl.href=job.url;
+  dl.download=(autoSourceFile.name.replace(/\.[^.]+$/,'')||'talha-video')+'-edited.mp4';
+  autoResult.hidden=false;
+  autoMsg(job.notice||'اكتمل المونتاج التلقائي! يمكنك المشاهدة والتحميل الآن.');
+  toast('اكتمل مونتاج الفيديو بنجاح!');
+ }catch(err){
+  autoMsg(err.message,'error');
+  toast('حدث خطأ: '+err.message);
+ }finally{
+  btn.disabled=false;
+  btn.textContent=prevLabel;
+ }
+});
+

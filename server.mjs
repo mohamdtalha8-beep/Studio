@@ -1,6 +1,7 @@
 import express from 'express';
 import dotenv from 'dotenv';
 import fs from 'node:fs/promises';
+import { createWriteStream } from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
@@ -20,7 +21,7 @@ const APP_USER = process.env.APP_USER || 'talha';
 const APP_PASSWORD = process.env.APP_PASSWORD || '';
 const ALLOW_UNAUTHENTICATED = process.env.ALLOW_UNAUTHENTICATED === 'true';
 const RATE_LIMIT_WINDOW_MS = Math.max(1000, Number(process.env.RATE_LIMIT_WINDOW_MS || 60_000));
-const RATE_LIMIT_MAX = Math.max(1, Number(process.env.RATE_LIMIT_MAX || 30));
+const RATE_LIMIT_MAX = Math.max(1, Number(process.env.RATE_LIMIT_MAX || 60));
 const GENERATED_TTL_HOURS = Math.max(1, Number(process.env.GENERATED_TTL_HOURS || 24));
 const BASE = 'https://api.openai.com/v1';
 const generatedDir = path.join(__dirname, 'generated');
@@ -631,6 +632,328 @@ app.get('/api/video/:id', (req, res) => {
   if (job.status === 'failed') return res.json({ status: 'failed', error: job.error || 'فشل توليد الفيديو.' });
   if (job.status === 'completed') return res.json({ status: 'completed', url: job.url, notice: job.notice });
   return res.json({ status: job.status, stage: job.stage || 'قيد التنفيذ…' });
+});
+
+const MAX_UPLOAD_BYTES = 80 * 1024 * 1024;
+const MAX_EDIT_SECONDS = 120;
+const editJobs = new Map();
+let activeEditRenders = 0;
+
+const STYLE_GRADES = {
+  cinematic: 'eq=contrast=1.10:saturation=1.12:brightness=-0.02,colorbalance=rs=0.05:gs=0.01:bs=-0.04:rh=0.04:bh=-0.03,vignette=PI/5',
+  collage: 'eq=contrast=1.08:saturation=0.92:brightness=0.02,colorbalance=rs=0.06:gs=0.03:bs=-0.05,vignette=PI/4.5',
+  podcast: 'eq=contrast=1.05:saturation=1.04:brightness=0.02,unsharp=3:3:0.5',
+  social: 'eq=contrast=1.14:saturation=1.24:brightness=0.02,unsharp=3:3:0.6',
+};
+
+async function probeVideo(filePath) {
+  const { stdout } = await execFileAsync('ffprobe', [
+    '-v', 'error',
+    '-print_format', 'json',
+    '-show_format',
+    '-show_streams',
+    filePath,
+  ], { timeout: 20_000 });
+  const info = JSON.parse(stdout);
+  const videoStream = (info.streams || []).find((s) => s.codec_type === 'video');
+  const audioStream = (info.streams || []).find((s) => s.codec_type === 'audio');
+  if (!videoStream) throw new Error('الملف المرفوع لا يحتوي على مسار فيديو صالح.');
+  const rawDuration = Number(info.format?.duration || videoStream.duration || 0);
+  if (!Number.isFinite(rawDuration) || rawDuration < 0.3) {
+    throw new Error('مدة الفيديو قصيرة جداً أو غير مقروءة.');
+  }
+  return {
+    duration: rawDuration,
+    cappedDuration: Math.min(rawDuration, MAX_EDIT_SECONDS),
+    wasCapped: rawDuration > MAX_EDIT_SECONDS,
+    hasAudio: Boolean(audioStream),
+    width: Number(videoStream.width || 0),
+    height: Number(videoStream.height || 0),
+  };
+}
+
+async function detectKeepSegments(filePath, duration) {
+  const res = await execFileAsync('ffmpeg', [
+    '-hide_banner',
+    '-t', String(duration),
+    '-i', filePath,
+    '-af', 'silencedetect=noise=-32dB:d=0.65',
+    '-f', 'null',
+    '-',
+  ], { timeout: 45_000, maxBuffer: 8 * 1024 * 1024 }).catch((err) => ({ stderr: err.stderr || '' }));
+  const log = res.stderr || '';
+  const silences = [];
+  let curStart = null;
+  for (const line of log.split('\n')) {
+    const sm = line.match(/silence_start:\s*([0-9.]+)/);
+    if (sm) curStart = Number(sm[1]);
+    const em = line.match(/silence_end:\s*([0-9.]+)/);
+    if (em && curStart !== null) {
+      silences.push([curStart, Number(em[1])]);
+      curStart = null;
+    }
+  }
+  if (curStart !== null) silences.push([curStart, duration]);
+  if (!silences.length) return { segments: [[0, duration]], removed: 0, cuts: 0 };
+
+  const pad = 0.12;
+  const rawKeep = [];
+  let cursor = 0;
+  for (const [sStart, sEnd] of silences) {
+    const keepEnd = Math.min(duration, sStart + pad);
+    if (keepEnd - cursor > 0.18) rawKeep.push([Math.max(0, cursor), keepEnd]);
+    cursor = Math.max(cursor, sEnd - pad);
+  }
+  if (duration - cursor > 0.18) rawKeep.push([cursor, duration]);
+
+  // Merge overlapping/tiny-gap intervals
+  const merged = [];
+  for (const seg of rawKeep) {
+    const prev = merged[merged.length - 1];
+    if (prev && seg[0] - prev[1] < 0.15) prev[1] = Math.max(prev[1], seg[1]);
+    else merged.push([...seg]);
+  }
+  if (!merged.length) return { segments: [[0, duration]], removed: 0, cuts: 0 };
+
+  // Keep up to 20 longest segments chronologically so filtergraph stays fast on limited RAM
+  let chosen = merged;
+  if (chosen.length > 20) {
+    chosen = [...merged]
+      .sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))
+      .slice(0, 20)
+      .sort((a, b) => a[0] - b[0]);
+  }
+  const kept = chosen.reduce((sum, [a, b]) => sum + (b - a), 0);
+  const removed = Math.max(0, duration - kept);
+  if (removed < 0.6 || kept < 1.0) {
+    return { segments: [[0, duration]], removed: 0, cuts: 0 };
+  }
+  return { segments: chosen, removed, cuts: silences.length };
+}
+
+async function runAutoEditJob(jobId, inputPath, opts) {
+  const job = editJobs.get(jobId);
+  if (!job) return;
+  const tempFiles = [inputPath];
+  try {
+    job.status = 'in_progress';
+    job.stage = 'جارٍ تحليل الفيديو والصوت…';
+    const meta = await probeVideo(inputPath);
+    const { w, h } = ratioDimensions(opts.ratio);
+    const speed = [1, 1.15, 1.25].includes(Number(opts.speed)) ? Number(opts.speed) : 1;
+    const style = STYLE_GRADES[opts.style] ? opts.style : 'social';
+    const fit = opts.fit === 'blur' ? 'blur' : 'cover';
+
+    let segments = [[0, meta.cappedDuration]];
+    let removedSeconds = 0;
+    let silenceCuts = 0;
+    if (opts.cutSilence && meta.hasAudio) {
+      job.stage = 'جارٍ اكتشاف وقفات الصمت وقصها تلقائيًا…';
+      try {
+        const detected = await detectKeepSegments(inputPath, meta.cappedDuration);
+        segments = detected.segments;
+        removedSeconds = detected.removed;
+        silenceCuts = detected.cuts;
+      } catch (detErr) {
+        console.warn('Silence detection skipped:', detErr.message);
+      }
+    }
+
+    const activeDuration = segments.reduce((sum, [a, b]) => sum + (b - a), 0);
+    const outDuration = Math.max(0.5, activeDuration / speed);
+    const fadeOutStart = Math.max(0.15, outDuration - 0.45).toFixed(2);
+    const afadeOutStart = Math.max(0.15, outDuration - 0.40).toFixed(2);
+
+    job.stage = silenceCuts > 0
+      ? `تم رصد ${silenceCuts} وقفة صمت — جارٍ المونتاج والتلوين وتحسين الصوت…`
+      : 'جارٍ تطبيق الألوان والمونتاج وتحسين الصوت…';
+
+    const graphParts = [];
+    let vLabel = 'vbase';
+    let aLabel = 'abase';
+
+    if (segments.length > 1) {
+      const concatInputs = [];
+      segments.forEach(([s, e], i) => {
+        graphParts.push(`[0:v]trim=start=${s.toFixed(3)}:end=${e.toFixed(3)},setpts=PTS-STARTPTS[v${i}]`);
+        if (meta.hasAudio) {
+          graphParts.push(`[0:a]atrim=start=${s.toFixed(3)}:end=${e.toFixed(3)},asetpts=PTS-STARTPTS[a${i}]`);
+          concatInputs.push(`[v${i}][a${i}]`);
+        } else {
+          concatInputs.push(`[v${i}]`);
+        }
+      });
+      if (meta.hasAudio) {
+        graphParts.push(`${concatInputs.join('')}concat=n=${segments.length}:v=1:a=1[${vLabel}][${aLabel}]`);
+      } else {
+        graphParts.push(`${concatInputs.join('')}concat=n=${segments.length}:v=1:a=0[${vLabel}]`);
+      }
+    } else {
+      const [s, e] = segments[0];
+      graphParts.push(`[0:v]trim=start=${s.toFixed(3)}:end=${e.toFixed(3)},setpts=PTS-STARTPTS[${vLabel}]`);
+      if (meta.hasAudio) {
+        graphParts.push(`[0:a]atrim=start=${s.toFixed(3)}:end=${e.toFixed(3)},asetpts=PTS-STARTPTS[${aLabel}]`);
+      }
+    }
+
+    if (fit === 'blur') {
+      graphParts.push(`[${vLabel}]split[vbg0][vfg0]`);
+      graphParts.push(`[vbg0]scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},boxblur=18:3,eq=brightness=-0.12[vbg]`);
+      graphParts.push(`[vfg0]scale=${w}:${h}:force_original_aspect_ratio=decrease[vfg]`);
+      graphParts.push(`[vbg][vfg]overlay=(W-w)/2:(H-h)/2,setsar=1[vfit]`);
+    } else {
+      graphParts.push(`[${vLabel}]scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},setsar=1[vfit]`);
+    }
+
+    const vPost = [STYLE_GRADES[style]];
+    if (speed !== 1) vPost.push(`setpts=PTS/${speed}`);
+    vPost.push('fade=t=in:st=0:d=0.35', `fade=t=out:st=${fadeOutStart}:d=0.45`, 'format=yuv420p');
+    graphParts.push(`[vfit]${vPost.join(',')}[vout]`);
+
+    if (meta.hasAudio) {
+      const aPost = [];
+      if (opts.enhanceAudio) {
+        aPost.push('highpass=f=80', 'acompressor=threshold=-20dB:ratio=3:attack=15:release=180', 'loudnorm=I=-16:TP=-1.5:LRA=11');
+      }
+      if (speed !== 1) aPost.push(`atempo=${speed}`);
+      aPost.push('afade=t=in:st=0:d=0.25', `afade=t=out:st=${afadeOutStart}:d=0.40`);
+      graphParts.push(`[${aLabel}]${aPost.join(',')}[aout]`);
+    }
+
+    const filterScriptPath = path.join(generatedDir, cleanName('ffscript'));
+    await fs.writeFile(filterScriptPath, graphParts.join(';\n'), 'utf8');
+    tempFiles.push(filterScriptPath);
+
+    const outName = cleanName('mp4');
+    const outPath = path.join(generatedDir, outName);
+    const args = [
+      '-y',
+      '-hide_banner',
+      '-i', inputPath,
+      '-filter_complex_script', filterScriptPath,
+      '-map', '[vout]',
+    ];
+    if (meta.hasAudio) {
+      args.push('-map', '[aout]', '-c:a', 'aac', '-b:a', '128k', '-ar', '48000');
+    } else {
+      args.push('-an');
+    }
+    args.push(
+      '-c:v', 'libx264',
+      '-preset', 'veryfast',
+      '-crf', '24',
+      '-pix_fmt', 'yuv420p',
+      '-threads', '2',
+      '-movflags', '+faststart',
+      outPath,
+    );
+
+    await execFileAsync('ffmpeg', args, { timeout: 150_000, maxBuffer: 8 * 1024 * 1024 });
+
+    const styleNames = {
+      cinematic: 'سينمائي',
+      social: 'سوشيال ميديا',
+      podcast: 'بودكاست',
+      collage: 'كولاج كلاسيكي',
+    };
+    const notes = [
+      `المدة: ${meta.duration.toFixed(1)} ث ← ${outDuration.toFixed(1)} ث`,
+      removedSeconds > 0 ? `تم قص ${removedSeconds.toFixed(1)} ث من الصمت` : 'بدون وقفات صمت طويلة',
+      `الأسلوب: ${styleNames[style]}`,
+      `الأبعاد: ${opts.ratio} (${fit === 'blur' ? 'خلفية ضبابية' : 'ملء الشاشة'})`,
+    ];
+    if (speed !== 1) notes.push(`السرعة: ${speed}x`);
+    if (opts.enhanceAudio && meta.hasAudio) notes.push('تم تنظيف وموازنة الصوت (-16 LUFS)');
+    if (meta.wasCapped) notes.push(`عولجت أول ${MAX_EDIT_SECONDS} ثانية`);
+
+    job.status = 'completed';
+    job.url = `/generated/${outName}`;
+    job.summary = notes.join(' · ');
+    job.notice = 'اكتمل المونتاج التلقائي! الفيديو جاهز للمعاينة والتحميل.';
+  } catch (err) {
+    console.error('Auto-edit job failed:', err);
+    job.status = 'failed';
+    job.error = err.code === 'ENOENT'
+      ? 'FFmpeg غير مثبّت على الخادم لإجراء المونتاج.'
+      : `تعذر مونتاج الفيديو: ${err.message}`;
+  } finally {
+    activeEditRenders = Math.max(0, activeEditRenders - 1);
+    for (const f of tempFiles) await fs.unlink(f).catch(() => {});
+  }
+}
+
+app.post('/api/auto-edit', (req, res) => {
+  if (activeEditRenders >= 2) {
+    return res.status(429).json({ error: 'يوجد فيديو قيد المونتاج حاليًا. انتظر قليلًا ثم أعد المحاولة.' });
+  }
+  const declared = Number(req.headers['content-length'] || 0);
+  if (declared > MAX_UPLOAD_BYTES) {
+    return res.status(413).json({ error: 'حجم الفيديو أكبر من الحد المسموح (80 ميجابايت).' });
+  }
+
+  const contentType = String(req.headers['content-type'] || '').toLowerCase();
+  const ext = contentType.includes('quicktime') ? 'mov'
+    : contentType.includes('webm') ? 'webm'
+      : 'mp4';
+  const inputPath = path.join(generatedDir, `in-${cleanName(ext)}`);
+  const out = createWriteStream(inputPath);
+  let bytes = 0;
+  let aborted = false;
+
+  const fail = (status, message) => {
+    if (aborted) return;
+    aborted = true;
+    out.destroy();
+    void fs.unlink(inputPath).catch(() => {});
+    if (!res.headersSent) res.status(status).json({ error: message });
+  };
+
+  req.on('data', (chunk) => {
+    if (aborted) return;
+    bytes += chunk.length;
+    if (bytes > MAX_UPLOAD_BYTES) {
+      fail(413, 'حجم الفيديو أكبر من الحد المسموح (80 ميجابايت).');
+      req.destroy();
+    }
+  });
+  req.on('error', () => fail(400, 'انقطع رفع الفيديو. حاول مجددًا.'));
+  out.on('error', () => fail(500, 'تعذر حفظ الفيديو المرفوع على الخادم.'));
+
+  req.pipe(out);
+  out.on('finish', () => {
+    if (aborted) return;
+    if (bytes < 1024) {
+      return fail(400, 'اختر ملف فيديو صالحًا أولًا.');
+    }
+    const id = `edit_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+    const opts = {
+      style: String(req.query.style || 'social'),
+      ratio: String(req.query.ratio || '9:16'),
+      fit: String(req.query.fit || 'cover'),
+      speed: Number(req.query.speed || 1),
+      cutSilence: req.query.cutSilence !== '0',
+      enhanceAudio: req.query.enhanceAudio !== '0',
+    };
+    editJobs.set(id, { status: 'queued', stage: 'تم رفع الفيديو — جارٍ بدء المونتاج التلقائي…', url: null, createdAt: Date.now() });
+    for (const [k, v] of editJobs) {
+      if (Date.now() - v.createdAt > 60 * 60 * 1000) editJobs.delete(k);
+    }
+    activeEditRenders += 1;
+    setImmediate(() => void runAutoEditJob(id, inputPath, opts));
+    return res.json({ id, status: 'queued' });
+  });
+});
+
+app.get('/api/auto-edit/:id', (req, res) => {
+  const id = req.params.id;
+  if (!/^[a-zA-Z0-9_-]+$/.test(id)) return res.status(400).json({ error: 'معرّف المهمة غير صالح.' });
+  const job = editJobs.get(id);
+  if (!job) return res.status(404).json({ status: 'failed', error: 'لم يتم العثور على مهمة المونتاج.' });
+  if (job.status === 'failed') return res.json({ status: 'failed', error: job.error || 'فشل المونتاج.' });
+  if (job.status === 'completed') {
+    return res.json({ status: 'completed', url: job.url, summary: job.summary, notice: job.notice });
+  }
+  return res.json({ status: job.status, stage: job.stage || 'قيد المعالجة…' });
 });
 
 const server = app.listen(PORT, '0.0.0.0', () => {

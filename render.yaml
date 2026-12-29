@@ -20,6 +20,6 @@ services:
       - key: AI_TTS_MODEL
         value: gpt-4o-mini-tts
       - key: RATE_LIMIT_MAX
-        value: "30"
+        value: "60"
       - key: GENERATED_TTL_HOURS
         value: "24"

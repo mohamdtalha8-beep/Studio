@@ -14,7 +14,44 @@
  </aside>
  <main class="main">
   <header class="topbar"><div><div class="eyebrow">مساحة الإبداع الخاصة بك</div><h1>استوديو المونتاج</h1></div><div class="top-actions"><span class="status"><i></i> وضع المعاينة</span><button class="icon-btn" aria-label="الإعدادات" data-toast="الإعدادات قيد التطوير">⚙</button></div></header>
-  <section class="welcome"><div><span class="pill">POWERED BY COLLAGE WORLD</span><h2>حوّل فكرتك إلى <em>مشهد سينمائي</em></h2><p>ابدأ بالصوت أو الصور أو النص. اختر أسلوبك، وشاهد معاينة مشروعك.</p></div><div class="welcome-art"><div class="orbit o1"></div><div class="orbit o2"></div><div class="play-gem">▶</div><span class="spark s1">✦</span><span class="spark s2">✧</span></div></section>
+  <section class="welcome"><div><span class="pill">AUTO MONTAGE · POWERED BY FFMPEG</span><h2>ارفع فيديوك ودعه <em>يُمنتج نفسه تلقائيًا</em></h2><p>قص الصمت تلقائيًا، تعديل الأبعاد، تلوين سينمائي، تحسين الصوت، وتصدير MP4 جاهز للنشر مجانًا.</p></div><div class="welcome-art"><div class="orbit o1"></div><div class="orbit o2"></div><div class="play-gem">▶</div><span class="spark s1">✦</span><span class="spark s2">✧</span></div></section>
+
+  <section class="panel auto-edit-panel" id="autoEditPanel">
+   <div class="panel-head"><div><span class="step">AUTO</span><h3>المونتاج التلقائي للفيديو (أرسل فيديوك فقط)</h3></div><span class="live-dot">FREE · MP4</span></div>
+   <div class="auto-edit-grid">
+    <div>
+     <label class="auto-upload-box" for="autoVideoInput" id="autoUploadBox">
+      <span class="auto-upload-icon">⬆</span>
+      <b id="autoUploadTitle">اضغط لاختيار فيديو من جهازك</b>
+      <small id="autoUploadMeta">MP4 / MOV حتى 80 ميجابايت · يعالج حتى أول دقيقتين تلقائيًا</small>
+     </label>
+     <input id="autoVideoInput" type="file" accept="video/*" hidden>
+     <video id="autoSourcePreview" class="auto-video-preview" playsinline controls hidden></video>
+    </div>
+    <div class="auto-controls">
+     <div class="field-row">
+      <div><label class="field-label" for="autoStyle">أسلوب المونتاج</label><select id="autoStyle" class="text-input"><option value="cinematic">سينمائي (دافئ + عمق)</option><option value="social" selected>سوشيال ميديا (حيوي ومُشبّع)</option><option value="podcast">بودكاست (واضح وهادئ)</option><option value="collage">كولاج كلاسيكي (دافئ)</option></select></div>
+      <div><label class="field-label" for="autoRatio">الأبعاد النهائية</label><select id="autoRatio" class="text-input"><option value="9:16" selected>عمودي · 9:16 (Reels/TikTok)</option><option value="16:9">أفقي · 16:9 (YouTube)</option><option value="1:1">مربع · 1:1</option></select></div>
+     </div>
+     <div class="field-row">
+      <div><label class="field-label" for="autoFit">تأطير الفيديو</label><select id="autoFit" class="text-input"><option value="cover" selected>ملء الشاشة (قص ذكي)</option><option value="blur">خلفية ضبابية (بدون قص)</option></select></div>
+      <div><label class="field-label" for="autoSpeed">إيقاع السرعة</label><select id="autoSpeed" class="text-input"><option value="1" selected>طبيعي (1x)</option><option value="1.15">حيوي (1.15x)</option><option value="1.25">سريع (1.25x)</option></select></div>
+     </div>
+     <div class="auto-toggles">
+      <label class="toggle-chip"><input id="autoCutSilence" type="checkbox" checked><span>قص وقفات الصمت تلقائيًا</span></label>
+      <label class="toggle-chip"><input id="autoEnhanceAudio" type="checkbox" checked><span>تنظيف وتضخيم الصوت (-16 LUFS)</span></label>
+     </div>
+     <button id="autoEditBtn" class="auto-edit-btn">✦ منتج الفيديو تلقائيًا</button>
+    </div>
+   </div>
+   <div id="autoEditStatus" class="ai-status" role="status">ارفع أي فيديو واضغط «منتج الفيديو تلقائيًا» وسيتم قص الصمت وتطبيق الألوان وتحسين الصوت مجانًا.</div>
+   <div id="autoEditResult" class="auto-result" hidden>
+    <div id="autoEditSummary" class="auto-summary"></div>
+    <video id="autoOutputVideo" class="auto-video-preview" playsinline controls></video>
+    <a id="autoDownloadBtn" class="auto-download-btn" download="talha-auto-edited.mp4">⬇ تحميل الفيديو المُمنتَج (MP4)</a>
+   </div>
+  </section>
+
   <div class="workspace">
    <section class="panel setup">
     <div class="panel-head"><div><span class="step">01</span><h3>إعداد المشروع</h3></div><span class="muted">ابدأ من هنا</span></div>
