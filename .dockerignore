@@ -1,0 +1,12 @@
+.git
+.env
+.env.*
+node_modules
+generated/*
+!generated/.gitkeep
+references
+assets
+scripts
+*.md
+*.log
+package-lock.json

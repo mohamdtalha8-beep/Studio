@@ -9,11 +9,92 @@ dotenv.config();
 const __dirname=path.dirname(fileURLToPath(import.meta.url));
 const app=express();
 const PORT=Number(process.env.PORT||8787);
+const IS_PROD=process.env.NODE_ENV==='production';
 const API_KEY=process.env.OPENAI_API_KEY;
+const APP_USER=process.env.APP_USER||'talha';
+const APP_PASSWORD=process.env.APP_PASSWORD||'';
+const ALLOW_UNAUTHENTICATED=process.env.ALLOW_UNAUTHENTICATED==='true';
+const RATE_LIMIT_WINDOW_MS=Math.max(1000,Number(process.env.RATE_LIMIT_WINDOW_MS||60_000));
+const RATE_LIMIT_MAX=Math.max(1,Number(process.env.RATE_LIMIT_MAX||30));
+const GENERATED_TTL_HOURS=Math.max(1,Number(process.env.GENERATED_TTL_HOURS||24));
 const BASE='https://api.openai.com/v1';
 const generatedDir=path.join(__dirname,'generated');
 await fs.mkdir(generatedDir,{recursive:true});
+
+app.disable('x-powered-by');
+app.set('trust proxy',1);
+app.use((_req,res,next)=>{
+ res.setHeader('X-Content-Type-Options','nosniff');
+ res.setHeader('Referrer-Policy','same-origin');
+ res.setHeader('X-Frame-Options','DENY');
+ next();
+});
 app.use(express.json({limit:'2mb'}));
+app.get('/favicon.ico',(_req,res)=>res.status(204).end());
+
+function sha256(value){return crypto.createHash('sha256').update(String(value)).digest()}
+function safeEqual(a,b){return crypto.timingSafeEqual(sha256(a),sha256(b))}
+function requireAuth(req,res,next){
+ if(!APP_PASSWORD){
+  if(IS_PROD&&!ALLOW_UNAUTHENTICATED&&req.path.startsWith('/api/')){
+   return res.status(503).json({error:'تم تعطيل واجهة الذكاء الاصطناعي لأن APP_PASSWORD غير مضبوط في بيئة الإنتاج.'});
+  }
+  return next();
+ }
+ const header=req.headers.authorization||'';
+ if(!header.startsWith('Basic ')){
+  res.setHeader('WWW-Authenticate','Basic realm="Talha AI Studio", charset="UTF-8"');
+  return res.status(401).send('Authentication required');
+ }
+ let decoded='';
+ try{decoded=Buffer.from(header.slice(6),'base64').toString('utf8')}catch{}
+ const sep=decoded.indexOf(':');
+ const user=sep>=0?decoded.slice(0,sep):'';
+ const pass=sep>=0?decoded.slice(sep+1):'';
+ if(!safeEqual(user,APP_USER)||!safeEqual(pass,APP_PASSWORD)){
+  res.setHeader('WWW-Authenticate','Basic realm="Talha AI Studio", charset="UTF-8"');
+  return res.status(401).send('Invalid credentials');
+ }
+ return next();
+}
+
+const rateBuckets=new Map();
+setInterval(()=>{
+ const now=Date.now();
+ for(const [ip,entry] of rateBuckets){if(entry.resetAt<=now)rateBuckets.delete(ip)}
+},RATE_LIMIT_WINDOW_MS).unref();
+
+function rateLimit(req,res,next){
+ const now=Date.now();
+ const key=req.ip||'unknown';
+ let entry=rateBuckets.get(key);
+ if(!entry||entry.resetAt<=now){entry={count:0,resetAt:now+RATE_LIMIT_WINDOW_MS};rateBuckets.set(key,entry)}
+ entry.count+=1;
+ if(entry.count>RATE_LIMIT_MAX){
+  res.setHeader('Retry-After',String(Math.ceil((entry.resetAt-now)/1000)));
+  return res.status(429).json({error:'تم تجاوز الحد المسموح من الطلبات مؤقتًا. حاول بعد دقيقة.'});
+ }
+ return next();
+}
+
+async function cleanupGenerated(){
+ const cutoff=Date.now()-GENERATED_TTL_HOURS*60*60*1000;
+ try{
+  const entries=await fs.readdir(generatedDir,{withFileTypes:true});
+  for(const entry of entries){
+   if(!entry.isFile()||entry.name==='.gitkeep')continue;
+   const full=path.join(generatedDir,entry.name);
+   const stat=await fs.stat(full);
+   if(stat.mtimeMs<cutoff)await fs.unlink(full).catch(()=>{});
+  }
+ }catch{}
+}
+await cleanupGenerated();
+setInterval(()=>void cleanupGenerated(),60*60*1000).unref();
+
+app.get('/api/health',(_req,res)=>res.json({ok:true,configured:Boolean(API_KEY),authRequired:Boolean(APP_PASSWORD),productionReady:!IS_PROD||Boolean(APP_PASSWORD)||ALLOW_UNAUTHENTICATED,services:['script','image','voice','video']}));
+app.use(requireAuth);
+app.use('/api',rateLimit);
 app.use('/generated',express.static(generatedDir,{maxAge:'1h'}));
 app.use(express.static(path.join(__dirname,'studio')));
 
@@ -24,7 +105,6 @@ async function api(pathname,options={}){
  return response;
 }
 function cleanName(ext){return `${Date.now()}-${crypto.randomBytes(5).toString('hex')}.${ext}`}
-app.get('/api/health',(_req,res)=>res.json({ok:true,configured:Boolean(API_KEY),services:['script','image','voice','video']}));
 
 app.post('/api/script',requireKey,async(req,res)=>{
  try{
@@ -79,4 +159,13 @@ app.get('/api/video/:id',requireKey,async(req,res)=>{
  }catch(e){res.status(502).json({error:e.message})}
 });
 
-app.listen(PORT,()=>console.log(`Talha AI Studio listening on http://localhost:${PORT}`));
+const server=app.listen(PORT,'0.0.0.0',()=>{
+ console.log(`Talha AI Studio listening on http://localhost:${PORT}`);
+ if(IS_PROD&&!APP_PASSWORD&&!ALLOW_UNAUTHENTICATED){
+  console.warn('WARNING: NODE_ENV=production without APP_PASSWORD. AI endpoints (/api/*) are disabled until APP_PASSWORD is set.');
+ }
+});
+for(const sig of ['SIGINT','SIGTERM']){
+ process.on(sig,()=>server.close(()=>process.exit(0)));
+}
+
